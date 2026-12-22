@@ -1,0 +1,75 @@
+{%- assign pd_size = nil -%}
+{%- for pair in include -%}{%- if pair[0] == "size" -%}{%- assign pd_size = pair[1] -%}{%- endif -%}{%- endfor -%}
+{%- assign cfg = site.plandalf -%}
+{%- assign host = cfg.host | default: "admin.plandalf.dev" | downcase -%}
+{%- assign mode = include.mode | default: cfg.mode | default: "live" -%}
+{%- assign frame = include.frame -%}
+{%- assign slug = include.slug -%}
+{%- assign err = "" -%}
+{%- assign alphabet = "abcdefghijklmnopqrstuvwxyz0123456789-" -%}
+{%- assign suffix = host | slice: -13, 13 -%}
+{%- assign domains = host | split: "." -%}
+{%- if suffix != ".plandalf.dev" or host.size > 253 or cfg.host == "" -%}{%- assign err = "use-shop.plandalf.dev" -%}{%- endif -%}
+{%- for part in domains -%}
+  {%- assign first = part | slice: 0 -%}
+  {%- assign last = part | slice: -1 -%}
+  {%- if first == "-" or last == "-" or part.size > 63 or part == "" -%}{%- assign err = "use-shop.plandalf.dev" -%}{%- endif -%}
+  {%- assign chars = part | split: "" -%}
+  {%- for c in chars -%}{%- unless alphabet contains c -%}{%- assign err = "use-shop.plandalf.dev" -%}{%- endunless -%}{%- endfor -%}
+{%- endfor -%}
+{%- for pair in cfg -%}
+  {%- unless pair[0] == "host" or pair[0] == "mode" or pair[0] == "load_on_every_page" -%}{%- assign err = "use-host-mode-load_on_every_page" -%}{%- endunless -%}
+{%- endfor -%}
+{%- unless cfg.load_on_every_page == nil or cfg.load_on_every_page == true or cfg.load_on_every_page == false -%}{%- assign err = "use-true-or-false" -%}{%- endunless -%}
+{%- unless cfg.mode == nil or cfg.mode == "live" or cfg.mode == "test" -%}{%- assign err = "use-live-or-test" -%}{%- endunless -%}
+{%- unless mode == "live" or mode == "test" -%}{%- assign err = "use-live-or-test" -%}{%- endunless -%}
+{%- assign fields = "type" -%}
+{%- case include.type -%}
+{%- when "buy_button" -%}
+  {%- assign fields = "type slug mode label frame size align class timer" -%}
+  {%- assign frame = frame | default: "modal" -%}
+  {%- unless frame == "modal" or frame == "slideout" or frame == "bottom" or frame == "fullscreen" -%}{%- assign err = "use-modal-slideout-bottom-fullscreen" -%}{%- endunless -%}
+  {%- unless pd_size == nil or pd_size == "compact" or pd_size == "standard" or pd_size == "wide" or pd_size == "fullscreen" -%}{%- assign err = "use-compact-standard-wide-fullscreen" -%}{%- endunless -%}
+  {%- unless include.align == nil or include.align == "left" or include.align == "centre" or include.align == "right" -%}{%- assign err = "use-left-centre-right" -%}{%- endunless -%}
+{%- when "checkout" -%}
+  {%- assign fields = "type slug mode" -%}
+{%- when "deadline_timer" -%}
+  {%- assign fields = "type slug frame" -%}
+  {%- assign frame = frame | default: "inline" -%}
+  {%- unless frame == "inline" or frame == "bar" or frame == "banner" -%}{%- assign err = "use-inline-bar-banner" -%}{%- endunless -%}
+{%- when "script" -%}
+{%- else -%}{%- assign err = "use-buy_button-checkout-deadline_timer" -%}
+{%- endcase -%}
+{%- assign keys = fields | split: " " -%}
+{%- for pair in include -%}
+  {%- unless keys contains pair[0] -%}{%- assign err = "check-options-for-element" -%}{%- endunless -%}
+  {%- assign value = pair[1] | strip -%}
+  {%- if value == "" -%}{%- assign err = "remove-empty-option" -%}{%- endif -%}
+{%- endfor -%}
+{%- unless include.type == "script" -%}
+  {%- assign prefix = slug | slice: 0, 8 -%}
+  {%- assign short = slug | slice: 0, 7 -%}
+  {%- if prefix == "https://" or short == "http://" -%}
+    {%- assign parts = slug | split: "?" | first | split: "#" | first | split: "/" -%}
+    {%- assign slug = parts | last -%}
+    {%- if parts.size < 4 or parts[2] == "" -%}{%- assign err = "use-slug-like-course" -%}{%- endif -%}
+  {%- endif -%}
+  {%- assign alphabet = alphabet | append: "_" -%}
+  {%- assign chars = slug | append: include.timer | downcase | split: "" -%}
+  {%- unless slug -%}{%- assign err = "use-slug-like-course" -%}{%- endunless -%}
+  {%- for c in chars -%}{%- unless alphabet contains c -%}{%- assign err = "use-slug-like-course" -%}{%- endunless -%}{%- endfor -%}
+{%- endunless -%}
+{%- if err != "" -%}
+  {%- comment -%}Safe Liquid has no raise tag. A missing include stops the build with the correction in its name.{%- endcomment -%}
+  {% include plandalf-error-{{ err }}.html %}
+{%- endif -%}
+{%- case include.type -%}
+{%- when "script" -%}
+{%- if content contains ' data-plandalf-' or cfg.load_on_every_page -%}<script async src="https://{{ host | escape }}/js/plandalf-sdk.js"></script>{%- endif -%}
+{%- when "checkout" -%}
+<div data-plandalf-mount="{{ slug | escape }}" data-plandalf-mode="{{ mode | escape }}" style="isolation: isolate"></div>
+{%- when "deadline_timer" -%}
+<div data-plandalf-promo="{{ slug | escape }}" data-plandalf-frame="{{ frame | escape }}"></div>
+{%- when "buy_button" -%}
+<div style="text-align:{{ include.align | default: 'left' | replace: 'centre', 'center' | escape }}"><button type="button" class="{{ include.class | default: 'plandalf-buy' | escape }}" data-plandalf-present="{{ slug | escape }}" data-plandalf-mode="{{ mode | escape }}" data-plandalf-frame="{{ frame | escape }}"{%- if pd_size %} data-plandalf-size="{{ pd_size | escape }}"{%- endif -%}{%- if include.timer %} data-plandalf-apply-promo="{{ include.timer | escape }}"{%- endif -%}>{{ include.label | default: "Buy now" | escape }}</button></div>
+{%- endcase -%}

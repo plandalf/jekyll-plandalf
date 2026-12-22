@@ -1,0 +1,6 @@
+.sandbox/
+node_modules/
+*.tgz
+*.gem
+*.zip
+.DS_Store
